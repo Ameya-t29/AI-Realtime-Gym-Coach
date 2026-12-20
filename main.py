@@ -245,9 +245,9 @@ def main():
             autoplay_audio(audio)
 
 
-        if context.state.playing:
-            time.sleep(0.25)  # update the states in every 250 miliseconds
-            st.rerun()
+        # if context.state.playing:
+        #     time.sleep(0.25)  # update the states in every 250 miliseconds
+        #     st.rerun()
 
         inject_webrtc_styles()
 
