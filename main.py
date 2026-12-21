@@ -140,53 +140,7 @@ def main():
                 # Refresh the UI to display and play the completion feedback
                 st.rerun()
 
-        if workout_started:
-            st.divider()
-
-            exercise = st.session_state.get("exercise_type")
-            total_reps = st.session_state.get("reps")
-            current_set_reps = st.session_state.get("current_set_reps")
-            reps_per_set = st.session_state.get("reps_per_set")
-            sets_completed = st.session_state.get("sets_completed")
-            target_sets = st.session_state.get("target_sets")
-
-            st.subheader("Progress")
-
-            st.metric("Total Reps", f"{total_reps}")
-            st.metric("Current Set Reps", f"{current_set_reps} / {reps_per_set}")
-            st.metric("Sets Completed", f"{sets_completed} / {target_sets}")
-
-            st.divider()
-                
-            if exercise == "Squats":
-                st.subheader("Squat Metrics")
-                st.metric("Knee Angle", f"{st.session_state.knee_angle}°")
-                st.metric("Back Angle", f"{st.session_state.back_angle}°")
-                st.metric("Depth Status", st.session_state.depth_status)
-
-            elif exercise == "Push-ups":
-                st.subheader("Push-up Metrics")
-                st.metric("Elbow Angle", f"{st.session_state.elbow_angle}°")
-                st.metric("Body Alignment", st.session_state.body_alignment)
-                st.metric("Hip Position", st.session_state.hip_status)
-
-            elif exercise == "Biceps Curls (Dumbbell)":
-                st.subheader("Biceps Curl Metrics")
-                st.metric("Elbow Angle", f"{st.session_state.elbow_angle}°")
-                st.metric("Shoulder Stability", st.session_state.shoulder_status)
-                st.metric("Swing Detection", st.session_state.swing_status)
-
-            elif exercise == "Shoulder Press":
-                st.subheader("Shoulder Press Metrics")
-                st.metric("Elbow Angle", f"{st.session_state.elbow_angle}°")
-                st.metric("Arm Extension", st.session_state.extension_status)
-                st.metric("Back Arch", st.session_state.back_arch_status)
-
-            elif exercise == "Lunges":
-                st.subheader("Lunge Metrics")
-                st.metric("Front Knee Angle", f"{st.session_state.front_knee_angle}°")
-                st.metric("Torso Angle", f"{st.session_state.torso_angle}°")
-                st.metric("Balance Status", st.session_state.balance_status)
+        
 
     st.title("AI Real-time GYM Trainer")
     st.markdown("##### Real-time pose detection with proactive AI voice coaching")
@@ -244,9 +198,135 @@ def main():
         async_processing=True
         )
 
-        sync_metrics_update(context)
+        @st.fragment(run_every=1)
+        def live_workout_updates():
 
-        audio = st.session_state.pop("audio_to_play", None)
+            if not context.state.playing:
+                return
+
+            sync_metrics_update(context)
+
+            # Live workout progress
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.metric(
+                    "Reps Completed",
+                    st.session_state.get("reps", 0)
+                )
+
+            with col2:
+                completed = st.session_state.get("sets_completed", 0)
+                target = st.session_state.get("target_sets", 0)
+
+                st.metric(
+                    "Sets Completed",
+                    f"{completed}/{target}"
+                )
+
+
+        
+        @st.fragment(run_every=1)
+        def live_workout_updates():
+
+            # Synchronize the latest video processor metrics
+            if context.state.playing:
+                sync_metrics_update(context)
+
+            exercise = st.session_state.get("exercise_type", "Squats")
+
+            # Workout progress
+            st.divider()
+            st.subheader("Workout Progress")
+
+            col1, col2, col3 = st.columns(3)
+
+            with col1:
+                st.metric(
+                    "Total Reps",
+                    st.session_state.get("reps", 0)
+                )
+
+            with col2:
+                current = st.session_state.get("current_set_reps", 0)
+                target = st.session_state.get("reps_per_set", 0)
+
+                st.metric(
+                    "Current Set",
+                    f"{current} / {target}"
+                )
+
+            with col3:
+                completed = st.session_state.get("sets_completed", 0)
+                target_sets = st.session_state.get("target_sets", 0)
+
+                st.metric(
+                    "Sets Completed",
+                    f"{completed} / {target_sets}"
+                )
+
+            # Exercise-specific metrics
+            st.divider()
+
+            if exercise == "Squats":
+                st.subheader("Squat Metrics")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric("Knee Angle", f"{st.session_state.get('knee_angle', 0)}°")
+                c2.metric("Back Angle", f"{st.session_state.get('back_angle', 0)}°")
+                c3.metric("Depth", st.session_state.get("depth_status", "Waiting"))
+
+            elif exercise == "Push-ups":
+                st.subheader("Push-up Metrics")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
+                c2.metric("Body Alignment", st.session_state.get("body_alignment", "Waiting"))
+                c3.metric("Hip Position", st.session_state.get("hip_status", "Waiting"))
+
+            elif exercise == "Biceps Curls (Dumbbell)":
+                st.subheader("Biceps Curl Metrics")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
+                c2.metric("Shoulder Stability", st.session_state.get("shoulder_status", "Waiting"))
+                c3.metric("Swing Detection", st.session_state.get("swing_status", "Waiting"))
+
+            elif exercise == "Shoulder Press":
+                st.subheader("Shoulder Press Metrics")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
+                c2.metric("Arm Extension", st.session_state.get("extension_status", "Waiting"))
+                c3.metric("Back Arch", st.session_state.get("back_arch_status", "Waiting"))
+
+            elif exercise == "Lunges":
+                st.subheader("Lunge Metrics")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric("Front Knee Angle", f"{st.session_state.get('front_knee_angle', 0)}°")
+                c2.metric("Torso Angle", f"{st.session_state.get('torso_angle', 0)}°")
+                c3.metric("Balance", st.session_state.get("balance_status", "Waiting"))
+
+            # Play generated voice feedback
+            audio = st.session_state.pop("audio_to_play", None)
+
+            if audio:
+                autoplay_audio(audio)
+
+            if st.session_state.get("coach_feedback"):
+                st.success(
+                    f"🤖 Coach: {st.session_state.coach_feedback}"
+                )
+
+        # Render the fragment inside the sidebar
+        with st.sidebar:
+            live_workout_updates()
 
         if audio:
             autoplay_audio(audio)
