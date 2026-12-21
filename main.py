@@ -262,6 +262,8 @@ def main():
             st.write("Sets completed:", st.session_state.get("sets_completed"))
             st.write("Current set reps:", st.session_state.get("current_set_reps"))
 
+        live_workout_updates()
+
 
         if audio:
             autoplay_audio(audio)
