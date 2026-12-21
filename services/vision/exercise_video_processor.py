@@ -225,7 +225,7 @@ class VideoProcessorClass(VideoProcessorBase):
                     metrics["pose_detected"] = True
 
                     self._draw_overlays(image, metrics, ex_type)
-                    self.set_latest_metrics(metrics))
+                    self.set_latest_metrics(metrics)
 
                 else:
                     self._draw_no_pose_warnings(image)
