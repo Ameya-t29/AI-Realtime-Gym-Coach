@@ -229,104 +229,39 @@ def main():
         @st.fragment(run_every=1)
         def live_workout_updates():
 
-            # Synchronize the latest video processor metrics
-            if context.state.playing:
-                sync_metrics_update(context)
+            st.write("### WebRTC Diagnostics")
 
-            exercise = st.session_state.get("exercise_type", "Squats")
+            # 1. Check connection
+            st.write("WebRTC playing:", context.state.playing)
 
-            # Workout progress
-            st.divider()
-            st.subheader("Workout Progress")
+            # 2. Check video processor
+            processor = getattr(context, "video_processor", None)
 
-            col1, col2, col3 = st.columns(3)
+            st.write("Video processor available:", processor is not None)
 
-            with col1:
-                st.metric(
-                    "Total Reps",
-                    st.session_state.get("reps", 0)
-                )
+            if processor is not None:
 
-            with col2:
-                current = st.session_state.get("current_set_reps", 0)
-                target = st.session_state.get("reps_per_set", 0)
+                # 3. Read metrics directly from the processor
+                latest_metrics = processor.get_latest_metrics()
 
-                st.metric(
-                    "Current Set",
-                    f"{current} / {target}"
-                )
+                st.write("Latest metrics from VideoProcessorClass:")
 
-            with col3:
-                completed = st.session_state.get("sets_completed", 0)
-                target_sets = st.session_state.get("target_sets", 0)
+                if latest_metrics is not None:
+                    st.json(latest_metrics)
+                else:
+                    st.warning("Video processor is not producing metrics yet.")
 
-                st.metric(
-                    "Sets Completed",
-                    f"{completed} / {target_sets}"
-                )
+                # 4. Synchronize metrics
+                if context.state.playing:
+                    sync_metrics_update(context)
 
-            # Exercise-specific metrics
-            st.divider()
+            # 5. Check Streamlit session state
+            st.write("### Streamlit Session State")
 
-            if exercise == "Squats":
-                st.subheader("Squat Metrics")
+            st.write("Total reps:", st.session_state.get("reps"))
+            st.write("Sets completed:", st.session_state.get("sets_completed"))
+            st.write("Current set reps:", st.session_state.get("current_set_reps"))
 
-                c1, c2, c3 = st.columns(3)
-
-                c1.metric("Knee Angle", f"{st.session_state.get('knee_angle', 0)}°")
-                c2.metric("Back Angle", f"{st.session_state.get('back_angle', 0)}°")
-                c3.metric("Depth", st.session_state.get("depth_status", "Waiting"))
-
-            elif exercise == "Push-ups":
-                st.subheader("Push-up Metrics")
-
-                c1, c2, c3 = st.columns(3)
-
-                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
-                c2.metric("Body Alignment", st.session_state.get("body_alignment", "Waiting"))
-                c3.metric("Hip Position", st.session_state.get("hip_status", "Waiting"))
-
-            elif exercise == "Biceps Curls (Dumbbell)":
-                st.subheader("Biceps Curl Metrics")
-
-                c1, c2, c3 = st.columns(3)
-
-                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
-                c2.metric("Shoulder Stability", st.session_state.get("shoulder_status", "Waiting"))
-                c3.metric("Swing Detection", st.session_state.get("swing_status", "Waiting"))
-
-            elif exercise == "Shoulder Press":
-                st.subheader("Shoulder Press Metrics")
-
-                c1, c2, c3 = st.columns(3)
-
-                c1.metric("Elbow Angle", f"{st.session_state.get('elbow_angle', 0)}°")
-                c2.metric("Arm Extension", st.session_state.get("extension_status", "Waiting"))
-                c3.metric("Back Arch", st.session_state.get("back_arch_status", "Waiting"))
-
-            elif exercise == "Lunges":
-                st.subheader("Lunge Metrics")
-
-                c1, c2, c3 = st.columns(3)
-
-                c1.metric("Front Knee Angle", f"{st.session_state.get('front_knee_angle', 0)}°")
-                c2.metric("Torso Angle", f"{st.session_state.get('torso_angle', 0)}°")
-                c3.metric("Balance", st.session_state.get("balance_status", "Waiting"))
-
-            # Play generated voice feedback
-            audio = st.session_state.pop("audio_to_play", None)
-
-            if audio:
-                autoplay_audio(audio)
-
-            if st.session_state.get("coach_feedback"):
-                st.success(
-                    f"🤖 Coach: {st.session_state.coach_feedback}"
-                )
-
-        # Render the fragment inside the sidebar
-        with st.sidebar:
-            live_workout_updates()
 
         if audio:
             autoplay_audio(audio)
