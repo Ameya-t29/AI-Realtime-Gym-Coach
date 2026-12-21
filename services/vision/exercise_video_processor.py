@@ -222,16 +222,13 @@ class VideoProcessorClass(VideoProcessorBase):
                 metrics = detector.process(landmarks)
 
                 if metrics:
-                    metrics = detector.process(landmarks)
-
                     metrics["pose_detected"] = True
 
                     self._draw_overlays(image, metrics, ex_type)
+                    self.set_latest_metrics(metrics))
 
-                    self.set_latest_metrics(metrics)
-
-        else:
-            self._draw_no_pose_warnings(image)
+                else:
+                    self._draw_no_pose_warnings(image)
 
             with self._lock:
                 if self._latest_metrics is not None:
