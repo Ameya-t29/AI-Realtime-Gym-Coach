@@ -229,38 +229,27 @@ def main():
         @st.fragment(run_every=1)
         def live_workout_updates():
 
-            st.write("### WebRTC Diagnostics")
+            st.write("### CLOUD DEBUG")
 
-            # 1. Check connection
             st.write("WebRTC playing:", context.state.playing)
 
-            # 2. Check video processor
             processor = getattr(context, "video_processor", None)
 
-            st.write("Video processor available:", processor is not None)
+            st.write("Processor available:", processor is not None)
 
-            if processor is not None:
-
-                # 3. Read metrics directly from the processor
+            if processor:
                 latest_metrics = processor.get_latest_metrics()
 
-                st.write("Latest metrics from VideoProcessorClass:")
+                st.write("Latest raw metrics:")
+                st.json(latest_metrics if latest_metrics else {})
 
-                if latest_metrics is not None:
-                    st.json(latest_metrics)
-                else:
-                    st.warning("Video processor is not producing metrics yet.")
+            sync_metrics_update(context)
 
-                # 4. Synchronize metrics
-                if context.state.playing:
-                    sync_metrics_update(context)
+            st.write("Session reps:", st.session_state.get("reps"))
+            st.write("Session sets:", st.session_state.get("sets_completed"))
+            st.write("Current set:", st.session_state.get("current_set_reps"))
 
-            # 5. Check Streamlit session state
-            st.write("### Streamlit Session State")
-
-            st.write("Total reps:", st.session_state.get("reps"))
-            st.write("Sets completed:", st.session_state.get("sets_completed"))
-            st.write("Current set reps:", st.session_state.get("current_set_reps"))
+    # Keep the rest of your existing function below this
 
         live_workout_updates()
 
