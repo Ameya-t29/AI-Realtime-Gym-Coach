@@ -1,4 +1,5 @@
 import time
+import base64
 import streamlit as st
 
 
@@ -108,13 +109,28 @@ def autoplay_audio(audio_bytes):
     if not audio_bytes:
         return
 
-    st.markdown(
-        "<style>[data-testid='stAudio'] {display: none;}</style>",
-        unsafe_allow_html=True
-    )
+    # Support both bytes and BytesIO
+    if hasattr(audio_bytes, "getvalue"):
+        audio_data = audio_bytes.getvalue()
+    else:
+        audio_data = bytes(audio_bytes)
 
-    st.audio(
-        audio_bytes,
-        format="audio/mp3",
-        autoplay=True
-    )
+    audio_base64 = base64.b64encode(audio_data).decode("utf-8")
+
+    # Generate a unique ID for every playback event
+    if "audio_playback_counter" not in st.session_state:
+        st.session_state.audio_playback_counter = 0
+
+    st.session_state.audio_playback_counter += 1
+    audio_id = f"coach_audio_{st.session_state.audio_playback_counter}"
+
+    audio_html = f"""
+        <audio id="{audio_id}" autoplay>
+            <source
+                src="data:audio/mpeg;base64,{audio_base64}"
+                type="audio/mpeg"
+            >
+        </audio>
+    """
+
+    st.markdown(audio_html, unsafe_allow_html=True)
