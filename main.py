@@ -250,12 +250,15 @@ def main():
         )
 
     else:
+        ice_servers = get_ice_servers()
+        has_turn = any(u.startswith(("turn:", "turns:")) for s in ice_servers for u in s["urls"])
+        st.caption(f"TURN active: {has_turn}")
         context = webrtc_streamer(
             key="exercise-analysis",
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=VideoProcessorClass,
 
-            rtc_configuration={"iceServers": get_ice_servers()},
+            rtc_configuration={"iceServers": ice_servers},
 
             media_stream_constraints={
                 "video": True,
