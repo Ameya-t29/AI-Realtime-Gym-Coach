@@ -17,6 +17,7 @@ from groq import Groq
 from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
+from streamlit_webrtc.credentials import get_hf_ice_servers
 
 
 def get_secret(name):
@@ -47,19 +48,25 @@ def fetch_turn_servers(key_id, api_token):
 
 
 def get_ice_servers():
-    stun_only = [{"urls": ["stun:stun.cloudflare.com:3478"]}]
-    key_id = get_secret("TURN_KEY_ID")
-    api_token = get_secret("TURN_KEY_API_TOKEN")
+    stun_only = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    token = get_secret("HF_TOKEN")
 
-    if not key_id or not api_token:
+    if not token:
         st.warning("TURN is not configured. The camera may not connect on some networks.")
         return stun_only
 
     try:
-        return fetch_turn_servers(key_id, api_token)
+        server = dict(get_hf_ice_servers(token)[0])
     except Exception as e:
-        st.warning(f"Could not get TURN credentials ({type(e).__name__}). Using STUN only.")
+        st.warning(f"Could not get TURN credentials ({e}). Using STUN only.")
         return stun_only
+
+    # Also try TCP, for Wi-Fi networks that block UDP
+    server["urls"] = [
+        "turn:gradio-turn.com:80",
+        "turn:gradio-turn.com:80?transport=tcp",
+    ]
+    return [server] + stun_only
 
 
 def stat_row(label, value):
