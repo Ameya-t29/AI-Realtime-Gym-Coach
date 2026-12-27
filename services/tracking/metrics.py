@@ -77,8 +77,9 @@ def sync_metrics_update(context):
                 newly_completed,
                 time_taken
             )
-            st.success("DEBUG: Exercise saved!")
-
+            # Mark as saved immediately, so it can't be saved twice
+            st.session_state.set_cycle_started_at = now_ts
+            st.session_state.last_saved_sets_completed = sets_completed
         except Exception as e:
             st.error(f"Database error: {e}")
 
@@ -97,9 +98,6 @@ def sync_metrics_update(context):
                 if result:
                     st.session_state.audio_to_play = result[0]
                     st.session_state.coach_feedback = result[1]
-
-                else:
-                    return
 
             else:
                 st.error("DEBUG: VoicePipeline is None")

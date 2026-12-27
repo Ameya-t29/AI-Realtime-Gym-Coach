@@ -1,7 +1,9 @@
 import streamlit as st
+import html
 import os
 import time
 import pandas as pd
+import requests
 from services.auth.login_wall import render_login_wall
 from services.state.session_defaults import initialize_session_defaults
 from services.config.workout_config import EXERCISE_OPTIONS
@@ -15,6 +17,76 @@ from groq import Groq
 from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
+
+
+def get_secret(name):
+    value = os.environ.get(name, "")
+    if not value:
+        try:
+            value = st.secrets.get(name, "")
+        except Exception:
+            value = ""
+    return value
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_turn_servers(key_id, api_token):
+    response = requests.post(
+        f"https://rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers",
+        headers={"Authorization": f"Bearer {api_token}"},
+        json={"ttl": 86400},
+        timeout=10,
+    )
+    response.raise_for_status()
+    servers = response.json()["iceServers"]
+
+    # Browsers block port 53, so drop those URLs
+    for server in servers:
+        server["urls"] = [u for u in server["urls"] if ":53?" not in u and not u.endswith(":53")]
+    return servers
+
+
+def get_ice_servers():
+    stun_only = [{"urls": ["stun:stun.cloudflare.com:3478"]}]
+    key_id = get_secret("TURN_KEY_ID")
+    api_token = get_secret("TURN_KEY_API_TOKEN")
+
+    if not key_id or not api_token:
+        st.warning("TURN is not configured. The camera may not connect on some networks.")
+        return stun_only
+
+    try:
+        return fetch_turn_servers(key_id, api_token)
+    except Exception as e:
+        st.warning(f"Could not get TURN credentials ({type(e).__name__}). Using STUN only.")
+        return stun_only
+
+
+def stat_row(label, value):
+    st.markdown(
+        f"""
+        <div style="display:flex; justify-content:space-between; align-items:center;
+                    padding:6px 10px; margin-bottom:8px;
+                    border:1px solid rgba(128,128,128,0.25);">
+            <span style="opacity:0.7;">{html.escape(str(label))}</span>
+            <span style="font-size:1.4rem;">{html.escape(str(value))}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def form_metric_rows(metrics):
+    # Rep and set counters are already listed under Progress
+    for key, value in metrics.items():
+        words = key.lower().split("_")
+        if key == "pose_detected" or any(w in ("rep", "reps", "set", "sets") for w in words):
+            continue
+        if isinstance(value, float):
+            value = round(value)
+        if "angle" in words and isinstance(value, (int, float)):
+            value = f"{value}°"
+        stat_row(key.replace("_", " ").title(), "N/A" if value is None else value)
 
 
 def main():
@@ -183,12 +255,7 @@ def main():
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=VideoProcessorClass,
 
-            rtc_configuration={
-                "iceServers": [
-                    {"urls": ["stun:stun.cloudflare.com:3478"]},
-                    {"urls": ["stun:stun.l.google.com:19302"]}
-                ]
-            },
+            rtc_configuration={"iceServers": get_ice_servers()},
 
             media_stream_constraints={
                 "video": True,
@@ -200,62 +267,35 @@ def main():
 
         @st.fragment(run_every=1)
         def live_workout_updates():
+            metrics = {}
 
-            if not context.state.playing:
-                return
+            if context.state.playing:
+                sync_metrics_update(context)
+                processor = context.video_processor
+                if processor:
+                    metrics = processor.get_latest_metrics() or {}
 
-            sync_metrics_update(context)
+            st.divider()
+            st.subheader("Progress")
+            stat_row("Total Reps", st.session_state.get("reps", 0))
+            stat_row(
+                "Current Set Reps",
+                f"{st.session_state.get('current_set_reps', 0)} / {st.session_state.get('reps_per_set', 0)}"
+            )
+            stat_row(
+                "Sets Completed",
+                f"{st.session_state.get('sets_completed', 0)} / {st.session_state.get('target_sets', 0)}"
+            )
 
-            # Live workout progress
-            col1, col2 = st.columns(2)
+            st.divider()
+            st.subheader(f"{st.session_state.get('exercise_type', 'Exercise')} Metrics")
+            if metrics:
+                form_metric_rows(metrics)
+            else:
+                st.caption("Press START on the camera to see live metrics.")
 
-            with col1:
-                st.metric(
-                    "Reps Completed",
-                    st.session_state.get("reps", 0)
-                )
-
-            with col2:
-                completed = st.session_state.get("sets_completed", 0)
-                target = st.session_state.get("target_sets", 0)
-
-                st.metric(
-                    "Sets Completed",
-                    f"{completed}/{target}"
-                )
-
-
-        
-        @st.fragment(run_every=1)
-        def live_workout_updates():
-
-            st.write("### CLOUD DEBUG")
-
-            st.write("WebRTC playing:", context.state.playing)
-
-            processor = getattr(context, "video_processor", None)
-
-            st.write("Processor available:", processor is not None)
-
-            if processor:
-                latest_metrics = processor.get_latest_metrics()
-
-                st.write("Latest raw metrics:")
-                st.json(latest_metrics if latest_metrics else {})
-
-            sync_metrics_update(context)
-
-            st.write("Session reps:", st.session_state.get("reps"))
-            st.write("Session sets:", st.session_state.get("sets_completed"))
-            st.write("Current set:", st.session_state.get("current_set_reps"))
-
-    # Keep the rest of your existing function below this
-
-        live_workout_updates()
-
-
-        if audio:
-            autoplay_audio(audio)
+        with st.sidebar:
+            live_workout_updates()
 
         inject_webrtc_styles()
 
