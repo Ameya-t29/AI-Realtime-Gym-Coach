@@ -244,7 +244,8 @@ def main():
                 if time.time() - started > 8:
                     st.warning(
                         "📶 Couldn't connect the camera on this network. "
-                        "Press STOP, connect to your phone's hotspot."
+                        "Press STOP, connect to your phone's hotspot, "
+                        "reload the page and try again."
                     )
             else:
                 st.session_state.pop("connect_started_at", None)
