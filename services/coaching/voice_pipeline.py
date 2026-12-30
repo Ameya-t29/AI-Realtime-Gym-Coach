@@ -1,7 +1,29 @@
 import time
 import base64
 import streamlit as st
+import random
+import hashlib
 
+COACH_LINES = {
+    "workout_started": [
+        "Let's get to work! Brace your core and make the first rep count.",
+        "Time to move! Start steady and own every rep.",
+        "You showed up, now let's make it count. Begin when ready!",
+        "Focus up! Smooth, controlled reps from the very start.",
+    ],
+    "set_completed": [
+        "Strong set! Shake it out and breathe.",
+        "That's how it's done! Reset and get ready for more.",
+        "Nice work! Take a breather and keep that form sharp.",
+        "Set in the bag! You're building momentum.",
+    ],
+    "workout_completed": [
+        "Workout over! Great effort today, be proud of it.",
+        "That's a wrap! Cool down and drink some water.",
+        "Session done! You put in the work, champion.",
+        "Nicely done! Stretch it out and recover well.",
+    ],
+}
 
 class VoicePipeline:
     def __init__(self, llm, tts):
@@ -95,7 +117,13 @@ class VoicePipeline:
                 return None
 
         # Generate text using Groq
-        text = self.llm.give_feedback(event, issue)
+        if event in COACH_LINES:
+            last = st.session_state.get(f"last_line_{event}")
+            text = random.choice([line for line in COACH_LINES[event] if line != last])
+            st.session_state[f"last_line_{event}"] = text
+        else:
+            # Form corrections still come from Groq
+            text = self.llm.give_feedback(event, issue)
 
         # Generate audio using gTTS
         voice = self.tts.speak(text)
@@ -115,22 +143,5 @@ def autoplay_audio(audio_bytes):
     else:
         audio_data = bytes(audio_bytes)
 
-    audio_base64 = base64.b64encode(audio_data).decode("utf-8")
-
-    # Generate a unique ID for every playback event
-    if "audio_playback_counter" not in st.session_state:
-        st.session_state.audio_playback_counter = 0
-
-    st.session_state.audio_playback_counter += 1
-    audio_id = f"coach_audio_{st.session_state.audio_playback_counter}"
-
-    audio_html = f"""
-        <audio id="{audio_id}" autoplay>
-            <source
-                src="data:audio/mpeg;base64,{audio_base64}"
-                type="audio/mpeg"
-            >
-        </audio>
-    """
-
-    st.markdown(audio_html, unsafe_allow_html=True)
+    # st.audio loads each new clip, and won't restart the same one on refresh
+    st.audio(audio_data, format="audio/mp3", autoplay=True)

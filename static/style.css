@@ -172,3 +172,7 @@ div[role="menuitem"] {
     background-color: #181D2A !important;
     color: #fff;
 }
+
+[data-testid="stAudio"] {
+    display: none;
+}
