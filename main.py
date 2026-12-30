@@ -3,7 +3,6 @@ import html
 import os
 import time
 import pandas as pd
-import requests
 from services.auth.login_wall import render_login_wall
 from services.state.session_defaults import initialize_session_defaults
 from services.config.workout_config import EXERCISE_OPTIONS
@@ -17,56 +16,6 @@ from groq import Groq
 from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import VoicePipeline, autoplay_audio
-from streamlit_webrtc.credentials import get_hf_ice_servers
-
-
-def get_secret(name):
-    value = os.environ.get(name, "")
-    if not value:
-        try:
-            value = st.secrets.get(name, "")
-        except Exception:
-            value = ""
-    return value
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def fetch_turn_servers(key_id, api_token):
-    response = requests.post(
-        f"https://rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers",
-        headers={"Authorization": f"Bearer {api_token}"},
-        json={"ttl": 86400},
-        timeout=10,
-    )
-    response.raise_for_status()
-    servers = response.json()["iceServers"]
-
-    # Browsers block port 53, so drop those URLs
-    for server in servers:
-        server["urls"] = [u for u in server["urls"] if ":53?" not in u and not u.endswith(":53")]
-    return servers
-
-
-def get_ice_servers():
-    stun_only = [{"urls": ["stun:stun.l.google.com:19302"]}]
-    token = get_secret("HF_TOKEN")
-
-    if not token:
-        st.warning("TURN is not configured. The camera may not connect on some networks.")
-        return stun_only
-
-    try:
-        server = dict(get_hf_ice_servers(token)[0])
-    except Exception as e:
-        st.warning(f"Could not get TURN credentials ({e}). Using STUN only.")
-        return stun_only
-
-    # Also try TCP, for Wi-Fi networks that block UDP
-    server["urls"] = [
-        "turn:gradio-turn.com:80",
-        "turn:gradio-turn.com:80?transport=tcp",
-    ]
-    return [server] + stun_only
 
 
 def stat_row(label, value):
@@ -224,16 +173,22 @@ def main():
     st.title("AI Real-time GYM Trainer")
     st.markdown("##### Real-time pose detection with proactive AI voice coaching")
 
-    # Play each generated audio message only once
-    audio = st.session_state.pop("audio_to_play", None)
+        # Coach message and audio refresh on their own every second
+    @st.fragment(run_every=1)
+    def coach_panel():
+        new_audio = st.session_state.pop("audio_to_play", None)
+        if new_audio:
+            st.session_state.current_audio = new_audio
 
-    if audio:
-        autoplay_audio(audio)
+        # Draw the latest clip on every refresh so it isn't removed mid-sentence
+        current_audio = st.session_state.get("current_audio")
+        if current_audio:
+            autoplay_audio(current_audio)
 
-    # Render the latest text feedback banner from the AI coach
-    if st.session_state.get("coach_feedback"):
-        st.markdown("")
-        st.success(f"🤖 **Coach:** {st.session_state.coach_feedback}")  # shows the subtitle of feedback
+        if st.session_state.get("coach_feedback"):
+            st.success(f"🤖 **Coach:** {st.session_state.coach_feedback}")
+
+    coach_panel()
 
     if not workout_started:        
         st.markdown(
@@ -257,16 +212,18 @@ def main():
         )
 
     else:
-        ice_servers = get_ice_servers()
-        has_turn = any(u.startswith(("turn:", "turns:")) for s in ice_servers for u in s["urls"])
-        st.caption(f"TURN active: {has_turn}")
         context = webrtc_streamer(
             key="exercise-analysis",
             mode=WebRtcMode.SENDRECV,
             video_processor_factory=VideoProcessorClass,
 
-            rtc_configuration={"iceServers": ice_servers},
-            
+            rtc_configuration={
+                "iceServers": [
+                    {"urls": ["stun:stun.cloudflare.com:3478"]},
+                    {"urls": ["stun:stun.l.google.com:19302"]}
+                ]
+            },
+
             media_stream_constraints={
                 "video": {
                     "width": {"ideal": 480},
@@ -276,7 +233,7 @@ def main():
                 "audio": False
             },
 
-        async_processing=True
+            async_processing=True
         )
 
         @st.fragment(run_every=1)

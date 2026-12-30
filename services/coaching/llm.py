@@ -19,11 +19,16 @@ class LLMCoach:
             {"role": "user", "content": prompt}
         ]
 
-        response = self.client.chat.completions.create(
-            model="openai/gpt-oss-120b",  # the llm model we using
-            messages= messages,
-            temperature=0.5  # balance between using new and same words
-        )
+        try:
+            response = self.client.chat.completions.create(
+                model="openai/gpt-oss-120b",  # the llm model we using
+                messages= messages,
+                temperature=0.5  # balance between using new and same words
+            )
+            
+        except Exception as e:
+            print(f"Coach LLM unavailable: {e}")
+            return "Keep good form and stay in view of the camera."
 
         text = response.choices[0].message.content.strip()   # remove any additional markdowns(#), or any extra spaces
         self.history.append({"role": "assistant", "content": text})
