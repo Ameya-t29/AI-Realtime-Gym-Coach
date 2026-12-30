@@ -237,6 +237,21 @@ def main():
         )
 
         @st.fragment(run_every=1)
+        def connection_hint():
+            # Still connecting: the video isn't playing yet
+            if context.state.signalling and not context.state.playing:
+                started = st.session_state.setdefault("connect_started_at", time.time())
+                if time.time() - started > 8:
+                    st.warning(
+                        "📶 Couldn't connect the camera on this network. "
+                        "Press STOP, connect to your phone's hotspot."
+                    )
+            else:
+                st.session_state.pop("connect_started_at", None)
+
+        connection_hint()
+
+        @st.fragment(run_every=1)
         def live_workout_updates():
             metrics = {}
 
