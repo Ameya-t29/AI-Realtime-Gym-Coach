@@ -266,9 +266,13 @@ def main():
             video_processor_factory=VideoProcessorClass,
 
             rtc_configuration={"iceServers": ice_servers},
-
+            
             media_stream_constraints={
-                "video": True,
+                "video": {
+                    "width": {"ideal": 480},
+                    "height": {"ideal": 360},
+                    "frameRate": {"ideal": 12, "max": 15},
+                },
                 "audio": False
             },
 
